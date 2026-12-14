@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selah — model site</title>
+<meta name="claude:search" content="Selah is a working model of a quiet, minimal Bible reading and study website. A reader opens a chapter, clicks a verse to highlight it or drags across words to underline them, compares up to five editions side by side, and looks up people and places on a map. It also keeps a memory lane of opened verses, reading streaks and reading-plan progress. Near-white page, serif scripture text, one red accent.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Serif+Malayalam:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&display=swap" rel="stylesheet">
+<style>
+/* Rubric: near-white paper, black ink, one red used only for numerals and references. Serif for scripture, Inter for chrome. */
+:root{--bg:#FCFCFA;--ink:#1A1A18;--muted:#6B6B66;--line:#E8E8E3;--soft:#F0F0EA;--accent:#B3261E;--h1:#FBEFC2;--h2:#F6DAD5;--h3:#D9E6F5;--map:#F7F7F3;--serif:'Newsreader','Noto Serif Malayalam',Georgia,serif;--sans:Inter,system-ui,sans-serif}
+body[data-theme=sepia]{--bg:#F4EDE0;--ink:#2B2620;--muted:#6A6153;--line:#E0D6C3;--soft:#EAE0CD;--accent:#A32A1C;--h1:#EBD9A0;--h2:#E8C4B8;--h3:#C9D6DF;--map:#EFE6D6}
+body[data-theme=night]{--bg:#121211;--ink:#E6E4DE;--muted:#9A978F;--line:#2A2A27;--soft:#1E1E1C;--accent:#F0796B;--h1:#4A3F1A;--h2:#4D2A25;--h3:#22364D;--map:#191918}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+.lab{font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}.red{color:var(--accent)}.serif{font-family:var(--serif)}.tn{font-variant-numeric:tabular-nums}
+.big{font-family:var(--serif);font-weight:300;letter-spacing:-.02em;line-height:1.1;font-size:clamp(36px,6vw,56px)}
+.row{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between}.wrap{flex-wrap:wrap}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:8px 20px;min-height:56px}
+#top a,#top button,#top select{display:flex;align-items:center;height:44px;padding:0 10px;font-size:13px;border-radius:8px}
+#top nav{display:flex;align-items:center;color:var(--muted)}
+#top nav a[aria-current=page]{color:var(--ink)}
+#here{font-weight:500}
+#edsel{border:0;background:none;color:var(--muted);cursor:pointer;padding:0 2px}
+@media (max-width:480px){#top{padding:8px 6px}#top a,#top button{padding:0 7px}}
+#aa{position:relative}
+#aamenu{position:absolute;right:12px;top:58px;z-index:30;width:260px;padding:16px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:14px}
+#aamenu[hidden]{display:none}
+.seg{display:flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg button{flex:1;height:36px;font-size:13px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:500}
+</style>
+<header id="top">
+  <div class="row" style="gap:0">
+    <a href="#go" id="here" aria-label="Go to a passage">Selah</a>
+    <label class="row" style="gap:0"><span style="position:absolute;left:-9999px">Edition</span><select id="edsel" aria-label="Edition"></select></label>
+    <a href="#parallel" class="muted" aria-label="Open editions side by side">+</a>
+  </div>
+  <nav aria-label="Sections">
+    <a href="#go" aria-label="Search and go to"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg></a>
+    <button id="aabtn" aria-label="Text settings" aria-expanded="false" style="font-family:var(--serif);font-size:17px">Aa</button>
+    <a href="#explore" aria-label="Explore people, places and maps"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 14.5s4.5-4.2 4.5-7.7a4.5 4.5 0 0 0-9 0c0 3.5 4.5 7.7 4.5 7.7z"/><circle cx="8" cy="6.8" r="1.6"/></svg></a>
+    <a href="#memory" aria-label="Memory lane"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></a>
+    <a href="#library" aria-label="Library"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M4 2.5h8v11.5l-4-3-4 3z"/></svg></a>
+  </nav>
+  <div id="aamenu" hidden>
+    <div class="seg" role="group" aria-label="Theme"><button data-theme="paper">Paper</button><button data-theme="sepia">Sepia</button><button data-theme="night">Night</button></div>
+    <label class="row sp"><span>Size</span><input id="size" type="range" min="16" max="28" step="1" style="flex:1;max-width:160px;accent-color:var(--ink)"></label>
+    <div class="seg" role="group" aria-label="Layout"><button data-layout="verses">Verses</button><button data-layout="flow">Paragraph</button></div>
+    <label class="row sp"><span>Verse numbers</span><input id="nums" type="checkbox" style="width:20px;height:20px;accent-color:var(--ink)"></label>
+  </div>
+</header>
+
+<style>
+main{min-height:calc(100vh - 56px)}
+.col{width:100%;max-width:760px;margin:0 auto;padding:56px 24px 64px}
+.wide{max-width:1160px}
+.tabs{display:flex;flex-wrap:wrap;gap:0 28px;border-bottom:1px solid var(--line)}
+.tabs a,.tabs button{display:flex;align-items:center;height:44px;font-size:13px;color:var(--muted)}
+.tabs [aria-current=page],.tabs [aria-pressed=true]{color:var(--ink);font-weight:500;box-shadow:inset 0 -1.5px var(--ink)}
+.item{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;padding:14px 0;border-top:1px solid var(--line);width:100%;text-align:left}
+.item .r{flex:0 0 128px;font-size:13px;font-weight:500;color:var(--accent)}
+.item .x{flex:1 1 300px;min-width:0;font-family:var(--serif);font-size:17px;line-height:1.55}
+.item .w{flex:0 0 64px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.item .via{flex:0 0 110px;font-size:12px;color:var(--muted);text-align:right}
+.lnk{height:44px;display:inline-flex;align-items:center;font-size:13px;font-weight:500}
+.empty{padding:40px 0;color:var(--muted)}
+.about{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;line-height:1.7;color:var(--muted)}
+.about a{text-decoration:underline}
+/* reader */
+.reader{max-width:620px;padding-top:72px}
+.reader h1{display:flex;flex-direction:column;gap:6px;font-weight:400;margin-bottom:40px}
+.reader .num{font-family:var(--serif);font-size:clamp(88px,16vw,128px);font-weight:300;line-height:1;letter-spacing:-.04em;color:var(--accent)}
+#text{font-family:var(--serif);line-height:1.72;text-wrap:pretty}
+#text[lang=ml]{line-height:1.95}
+#text .v{border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;cursor:pointer}
+#text.verses .v{display:block;margin-bottom:.5em}
+#text .v sup{font:500 11px var(--sans);color:var(--accent);margin-right:5px;line-height:0;user-select:none}
+#text.nonums sup{display:none}
+.c1{background:var(--h1)}.c2{background:var(--h2)}.c3{background:var(--h3)}
+.u{text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:1.5px;text-underline-offset:6px}
+.flash{animation:flash 1.6s ease-out}@keyframes flash{from{box-shadow:0 0 0 6px var(--soft);background:var(--soft)}}
+.endrow{margin-top:56px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.pager{margin-top:24px;font-size:13px;color:var(--muted)}
+/* go */
+#q{width:100%;padding:4px 0 14px;border:0;border-bottom:1px solid var(--ink);background:none;outline:none;font-family:var(--serif);font-size:clamp(34px,6vw,56px);font-weight:300;letter-spacing:-.02em;line-height:1.1;border-radius:0}
+.chs{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:2px;margin:0 -8px}
+.chs button{height:44px;border-radius:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.chs button[aria-current=true]{background:var(--ink);color:var(--bg);font-weight:500}
+.books{columns:5 140px;column-gap:28px}
+.books button{display:block;height:34px;font-size:14px;white-space:nowrap;text-align:left}
+/* parallel */
+.pgrid{display:grid;gap:10px 44px}
+.phead{display:flex;align-items:center;justify-content:space-between;min-height:44px;border-bottom:1px solid var(--ink);font-size:13px}
+.prow{display:flex;gap:12px;padding:12px 0;border-radius:3px}
+.prow>.n{flex:0 0 22px;padding-top:6px;font-size:11px;font-weight:500;color:var(--accent)}
+.prow p{font-family:var(--serif);font-size:18px;line-height:1.65;text-wrap:pretty}
+.prow p[lang=ml]{font-size:16px;line-height:1.9}
+/* progress */
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:28px 24px}
+.fig b{display:block;font-family:var(--serif);font-size:56px;font-weight:300;line-height:1;letter-spacing:-.03em}
+.fig span{font-size:13px;color:var(--muted)}
+.dots{display:flex;gap:3px}.dots i{flex:1;height:10px;border-radius:2px;background:var(--line)}
+.dots i.o{box-shadow:inset 0 0 0 1px var(--muted);background:none}.dots i.rd{background:var(--ink)}.dots i.td{background:var(--accent)}
+.meter{display:flex;flex-direction:column;gap:10px}.meter i{display:block;height:2px;background:var(--line)}.meter i i{background:var(--ink)}
+.brow{display:flex;flex-wrap:wrap;align-items:center;gap:2px 20px;min-height:48px;border-top:1px solid var(--line);font-size:14px}
+/* explore */
+.ex{display:flex;flex-wrap:wrap;align-items:flex-start;gap:40px 72px}
+.ex aside{flex:1 1 220px;max-width:280px;min-width:0}
+.ex article{flex:999 1 480px;min-width:0;display:flex;flex-direction:column;gap:40px}
+.ex .pick{display:flex;align-items:center;justify-content:space-between;width:calc(100% + 24px);height:44px;padding:0 12px;margin:0 -12px;border-radius:8px;font-size:15px;text-align:left}
+.ex .pick[aria-pressed=true]{background:var(--soft);font-weight:500}
+.map{position:relative;width:100%;overflow:hidden;border:1px solid var(--line);border-radius:4px;background:var(--map)}
+.map .gl{position:absolute;background:var(--line)}.map .tk{position:absolute;font-size:10px;color:var(--muted)}
+.map .sea{position:absolute;font-family:var(--serif);font-style:italic;font-size:13px;color:var(--muted);white-space:nowrap}
+.map .dot{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px}
+.map .dot i{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--ink)}
+.map .dot span{position:absolute;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:12px;color:var(--muted)}
+.map .dot.l span{right:24px}.map .dot.r span{left:24px}
+.map .dot[aria-pressed=true]{z-index:2}.map .dot[aria-pressed=true] i{width:10px;height:10px;margin:-5px 0 0 -5px;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+.map .dot[aria-pressed=true] span{font-weight:600;color:var(--ink)}
+</style>
+<main id="view"><div class="col"><p class="muted">Opening the text…</p></div></main>
+
+<style>
+#bar{position:fixed;left:0;right:0;bottom:24px;display:flex;justify-content:center;padding:0 12px;pointer-events:none;z-index:20}
+#bar[hidden]{display:none}
+#bar>div{pointer-events:auto;display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:4px 6px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:13px}
+#bar button{height:44px;padding:0 12px}
+#bar .sw{width:36px;padding:0;display:flex;align-items:center;justify-content:center}
+#bar .sw i{width:18px;height:18px;border-radius:50%}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100%);z-index:25;background:var(--bg);border-left:1px solid var(--line);padding:20px 28px 32px;overflow:auto;display:flex;flex-direction:column;gap:26px}
+#panel[hidden]{display:none}
+#panel textarea{width:100%;padding:10px 0;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:none;resize:vertical;font-family:var(--serif);font-size:16px;line-height:1.5;outline:none;border-radius:0}
+#panel .xr{display:flex;flex-direction:column;gap:4px;padding:12px 0;border-top:1px solid var(--line);text-align:left;width:100%}
+@media (min-width:641px){body.panel main{padding-right:400px}}
+@media (max-width:640px){#panel{top:auto;max-height:78vh;border-left:0;border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.08)}}
+</style>
+<div id="bar" hidden><div role="status"></div></div>
+<aside id="panel" aria-label="Study" hidden></aside>
+
+<script>
+'use strict';
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ED = [
+  { code: 'KJV', name: 'King James Version', file: 'kjv.json', lang: 'en' },
+  { code: 'ASV', name: 'American Standard Version', file: 'asv.json', lang: 'en' },
+  { code: 'മലയാളം', name: 'Indian Revised Version, Malayalam', file: 'ml.json', lang: 'ml' }
+];
+const MAXED = 5;
+const T = [], P = [];
+let REFS = null, REFP = null;
+function load(i) { return P[i] || (P[i] = fetch(ED[i].file).then((r) => r.json()).then((d) => (T[i] = d))); }
+function loadRefs() { return REFP || (REFP = fetch('refs.json').then((r) => r.json()).then((d) => { REFS = {}; d.forEach((x) => { REFS[x[0]] = x[1]; }); })); }
+
+/* ---------- state, kept in this browser ---------- */
+const KEY = 'selah-model-v1';
+let S = { theme: null, size: 21, layout: 'verses', nums: true, ed: 0, last: [42, 1], hl: {}, ul: {}, notes: {}, marks: {}, log: [], days: {}, read: {}, plan: null, par: [0, 1], lib: 'All', msort: 'Newest', etab: 'Places', eperson: 'Abraham', eplace: 'Bethlehem' };
+let stored = true;
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) { stored = false; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { stored = false; } }
+const pad = (n) => String(n).padStart(2, '0');
+const dkey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => dkey(new Date());
+function day(k) { return S.days[k] || (S.days[k] = { o: 0, r: 0 }); }
+day(today()).o++; save();
+
+/* ---------- text helpers ---------- */
+const K = () => T[0];
+const bname = (b) => K()[b].n;
+const one = (b) => (bname(b) === 'Psalms' ? 'Psalm' : bname(b));
+function ref(k) { const p = String(k).split('.'); return one(+p[0]) + ' ' + p[1] + (p[2] ? ':' + p[2] : ''); }
+function txt(k, e) { const p = String(k).split('.'), t = T[e || 0]; const c = t && t[+p[0]] && t[+p[0]].c[+p[1] - 1]; return (c && c[(+p[2] || 1) - 1]) || ''; }
+const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function longDay(k) { const p = k.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return WDAYS[d.getDay()] + ' ' + (+p[2]) + ' ' + MONTHS[+p[1] - 1]; }
+
+/* ---------- navigation ---------- */
+let target = null, selK = null, undoSnap = null, dragged = false;
+function logOpen(k, via) {
+  const l = S.log[0];
+  if (l && l.k === k && Date.now() - l.t < 60000) return;
+  S.log.unshift({ t: Date.now(), k: k, via: via || 'Reader' });
+  if (S.log.length > 600) S.log.length = 600;
+}
+function go(b, c, v, via) {
+  S.last = [b, c]; target = v || null;
+  logOpen(b + '.' + c + (v ? '.' + v : ''), via); save();
+  hideBar(); closePanel();
+  if (route() === 'read') render(); else location.hash = '#read';
+  window.scrollTo(0, 0);
+}
+function goKey(k, via) { const p = k.split('.'); go(+p[0], +p[1], +p[2] || null, via); }
+function route() { const r = location.hash.slice(1); return ['read', 'go', 'parallel', 'library', 'memory', 'progress', 'explore'].indexOf(r) >= 0 ? r : 'read'; }
+function step(d) {
+  let b = S.last[0], c = S.last[1] + d;
+  if (c < 1) { b--; if (b < 0) return null; c = K()[b].c.length; }
+  else if (c > K()[b].c.length) { b++; if (b > 65) return null; c = 1; }
+  return [b, c];
+}
+
+/* ---------- reading totals and plans ---------- */
+const PLANS = [
+  { id: 'gospels', name: 'Gospels in 30 days', books: [39, 40, 41, 42], days: 30 },
+  { id: 'psalms', name: 'Psalms in 30 days', books: [18], days: 30 },
+  { id: 'nt', name: 'New Testament in 90 days', books: Array.from({ length: 27 }, (_, i) => 39 + i), days: 90 },
+  { id: 'bible', name: 'Whole Bible in a year', books: Array.from({ length: 66 }, (_, i) => i), days: 365 }
+];
+function tally(books) {
+  const o = { v: 0, V: 0, c: 0, C: 0, b: 0, B: books.length, next: null, per: [] };
+  books.forEach((b) => {
+    let bc = 0, bv = 0, BV = 0; const chs = K()[b].c;
+    chs.forEach((ch, i) => { BV += ch.length; if (S.read[b + '.' + (i + 1)]) { bc++; bv += ch.length; } else if (!o.next) o.next = [b, i + 1]; });
+    o.v += bv; o.V += BV; o.c += bc; o.C += chs.length; if (bc === chs.length) o.b++;
+    o.per.push({ b: b, c: bc, C: chs.length, v: bv, V: BV });
+  });
+  return o;
+}
+function plan() { return S.plan && PLANS.filter((p) => p.id === S.plan.id)[0]; }
+function planDay() { return Math.floor((new Date(today()) - new Date(S.plan.start)) / 864e5) + 1; }
+function toggleRead(b, c, on) {
+  const k = b + '.' + c, was = !!S.read[k];
+  if (on === was) return;
+  if (on) { S.read[k] = Date.now(); day(today()).r++; } else { delete S.read[k]; const d = day(today()); d.r = Math.max(0, d.r - 1); }
+  save();
+}
+function streak() { let n = 0; const d = new Date(); while (S.days[dkey(d)] && S.days[dkey(d)].o > 0) { n++; d.setDate(d.getDate() - 1); } return n; }
+
+/* ---------- header ---------- */
+function applyPrefs() {
+  const th = S.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'paper');
+  document.body.dataset.theme = th;
+  document.querySelectorAll('[data-theme][aria-pressed],.seg [data-theme]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.theme === th));
+  document.querySelectorAll('.seg [data-layout]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.layout === S.layout));
+  $('#size').value = S.size; $('#nums').checked = S.nums;
+}
+function header() {
+  $('#here').textContent = T[0] ? ref(S.last[0] + '.' + S.last[1]) : 'Selah';
+  $('#edsel').innerHTML = ED.map((e, i) => '<option value="' + i + '"' + (i === S.ed ? ' selected' : '') + '>' + esc(e.code) + '</option>').join('');
+  const r = route();
+  document.querySelectorAll('#top nav a').forEach((a) => { if (a.getAttribute('href') === '#' + r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+$('#edsel').onchange = (e) => { S.ed = +e.target.value; save(); load(S.ed).then(render); };
+$('#aabtn').onclick = () => { const m = $('#aamenu'); m.hidden = !m.hidden; $('#aabtn').setAttribute('aria-expanded', !m.hidden); };
+$('#aamenu').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.theme) S.theme = b.dataset.theme; if (b.dataset.layout) S.layout = b.dataset.layout; save(); applyPrefs(); if (route() === 'read') render(); };
+$('#size').oninput = (e) => { S.size = +e.target.value; save(); const t = $('#text'); if (t) t.style.fontSize = S.size + 'px'; };
+$('#nums').onchange = (e) => { S.nums = e.target.checked; save(); const t = $('#text'); if (t) t.classList.toggle('nonums', !S.nums); };
+document.addEventListener('click', (e) => { if (!e.target.closest('#aamenu') && !e.target.closest('#aabtn')) { $('#aamenu').hidden = true; $('#aabtn').setAttribute('aria-expanded', 'false'); } });
+
+/* ---------- reader ---------- */
+function segs(k, e, s) {
+  const rs = ((S.ul[e + ':' + k] || []).slice()).sort((a, b) => a[0] - b[0]); let at = 0, out = '';
+  rs.forEach((r) => { if (r[0] > at) out += esc(s.slice(at, r[0])); out += '<span class="u">' + esc(s.slice(r[0], r[1])) + '</span>'; at = r[1]; });
+  return out + esc(s.slice(at));
+}
+function verseHtml(b, c) {
+  const vs = (T[S.ed] || T[0])[b].c[c - 1];
+  return vs.map((s, i) => { const k = b + '.' + c + '.' + (i + 1), h = S.hl[k];
+    return '<span class="v' + (h ? ' c' + h : '') + '" id="v' + (i + 1) + '" data-n="' + (i + 1) + '" role="button" tabindex="0"><sup>' + (i + 1) + '</sup><span class="t" id="vt' + (i + 1) + '">' + segs(k, S.ed, s) + '</span> </span>'; }).join('');
+}
+function vRead() {
+  const b = S.last[0], c = S.last[1], pv = step(-1), nx = step(1), p = plan();
+  const inPlan = p && p.books.indexOf(b) >= 0, done = !!S.read[b + '.' + c];
+  return '<article class="col reader">'
+    + '<h1><span class="lab">' + esc(bname(b)) + '</span><span class="num">' + c + '</span></h1>'
+    + '<div id="text" lang="' + ED[S.ed].lang + '" class="' + S.layout + (S.nums ? '' : ' nonums') + '" style="font-size:' + S.size + 'px">' + verseHtml(b, c) + '</div>'
+    + '<div class="endrow row sp wrap"><a class="lnk" style="font-weight:400" href="#progress">' + (inPlan ? esc(p.name) + ' · Day ' + planDay() : 'Reading progress') + '</a>'
+    + '<button class="lnk" id="mark" style="color:var(--ink)">' + (done ? 'Read ✓' : 'Mark as read') + '</button></div>'
+    + '<div class="pager row sp">' + (pv ? '<button class="lnk" style="font-weight:400" data-step="-1">← ' + esc(ref(pv.join('.'))) + '</button>' : '<span></span>')
+    + '<span class="tn">' + c + ' / ' + K()[b].c.length + '</span>'
+    + (nx ? '<button class="lnk" data-step="1" style="color:var(--ink)">' + esc(ref(nx.join('.'))) + ' →</button>' : '<span></span>') + '</div></article>';
+}
+function bindRead() {
+  const t = $('#text'), b = S.last[0], c = S.last[1];
+  t.onmousedown = () => { dragged = false; };
+  t.onmouseup = () => { const sel = window.getSelection(); if (sel && !sel.isCollapsed && underline(sel)) dragged = true; };
+  t.onclick = (e) => { const v = e.target.closest('.v'); if (!v) return; if (dragged) { dragged = false; return; } const sel = window.getSelection(); if (sel && !sel.isCollapsed) return; toggleHl(+v.dataset.n); };
+  t.onkeydown = (e) => { const v = e.target.closest('.v'); if (v && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleHl(+v.dataset.n); } };
+  $('#mark').onclick = () => { toggleRead(b, c, !S.read[b + '.' + c]); render(); };
+  document.querySelectorAll('[data-step]').forEach((el) => { el.onclick = () => { const d = +el.dataset.step; if (d > 0) toggleRead(b, c, true); const n = step(d); if (n) go(n[0], n[1]); }; });
+  if (target) { const el = $('#v' + target); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } target = null; }
+}
+function snap() { undoSnap = JSON.stringify([S.hl, S.ul]); }
+function redrawText() { const t = $('#text'); if (t) t.innerHTML = verseHtml(S.last[0], S.last[1]); }
+function toggleHl(n) {
+  const k = S.last[0] + '.' + S.last[1] + '.' + n; snap();
+  if (S.hl[k]) { delete S.hl[k]; showBar(ref(k) + ' · highlight removed', null); } else { S.hl[k] = 1; showBar(ref(k) + ' highlighted', k); }
+  selK = k; save(); redrawText();
+}
+function underline(sel) {
+  const range = sel.getRangeAt(0), t = $('#text'); if (!t || !t.contains(range.commonAncestorContainer) && !range.intersectsNode(t)) return false;
+  const hit = []; let added = true; snap();
+  const measure = (el, node, off) => { const r = document.createRange(); r.setStart(el, 0); r.setEnd(node, off); return r.toString().length; };
+  t.querySelectorAll('.t').forEach((el) => {
+    if (!range.intersectsNode(el)) return;
+    const n = +el.id.slice(2), len = el.textContent.length, k = S.ed + ':' + S.last[0] + '.' + S.last[1] + '.' + n;
+    const a = el.contains(range.startContainer) ? measure(el, range.startContainer, range.startOffset) : (range.comparePoint(el, 0) <= 0 ? 0 : len);
+    const z = el.contains(range.endContainer) ? measure(el, range.endContainer, range.endOffset) : len;
+    if (z <= a) return;
+    const cur = S.ul[k] || [], inside = cur.filter((r) => r[0] <= a && r[1] >= z);
+    if (inside.length) { S.ul[k] = cur.filter((r) => inside.indexOf(r) < 0); if (!S.ul[k].length) delete S.ul[k]; added = false; hit.push(n); return; }
+    let lo = a, hi = z; const keep = [];
+    cur.forEach((r) => { if (r[1] < lo || r[0] > hi) keep.push(r); else { lo = Math.min(lo, r[0]); hi = Math.max(hi, r[1]); } });
+    keep.push([lo, hi]); S.ul[k] = keep; hit.push(n);
+  });
+  if (!hit.length) return false;
+  sel.removeAllRanges(); save(); redrawText();
+  const base = S.last[0] + '.' + S.last[1] + '.';
+  selK = base + hit[0];
+  showBar(ref(base + hit[0]) + (hit.length > 1 ? '–' + hit[hit.length - 1] : '') + (added ? ' underlined' : ' · underline removed'), null);
+  return true;
+}
+let lastTouch = false;
+document.addEventListener('pointerdown', (e) => { lastTouch = e.pointerType === 'touch'; });
+document.addEventListener('selectionchange', () => {
+  if (!lastTouch || route() !== 'read') return; const sel = window.getSelection(), t = $('#text');
+  if (sel && !sel.isCollapsed && t && t.contains(sel.anchorNode)) { const d = $('#bar>div'); d.innerHTML = '<button id="ulbtn" style="font-weight:500">Underline selection</button>'; $('#bar').hidden = false; $('#ulbtn').onclick = () => underline(window.getSelection()); }
+});
+function showBar(label, colourKey) {
+  const d = $('#bar>div');
+  d.innerHTML = '<span style="padding:0 12px;font-weight:500">' + esc(label) + '</span>'
+    + (colourKey ? [1, 2, 3].map((i) => '<button class="sw" data-c="' + i + '" aria-label="Highlight colour ' + i + '"><i style="background:var(--h' + i + ')"></i></button>').join('') : '')
+    + '<button id="bstudy">Study</button><button id="bundo">Undo</button><button id="bx" aria-label="Dismiss" style="opacity:.7">✕</button>';
+  $('#bar').hidden = false;
+  d.querySelectorAll('.sw').forEach((b) => { b.onclick = () => { S.hl[colourKey] = +b.dataset.c; save(); redrawText(); }; });
+  $('#bstudy').onclick = () => openPanel(selK);
+  $('#bundo').onclick = () => { if (undoSnap) { const x = JSON.parse(undoSnap); S.hl = x[0]; S.ul = x[1]; save(); redrawText(); } hideBar(); };
+  $('#bx').onclick = hideBar;
+}
+function hideBar() { $('#bar').hidden = true; }
+
+/* ---------- study panel ---------- */
+function closePanel() { $('#panel').hidden = true; document.body.classList.remove('panel'); }
+function openPanel(k) {
+  const p = $('#panel'); hideBar(); p.hidden = false; document.body.classList.add('panel');
+  const draw = () => {
+    const others = ED.map((e, i) => i).filter((i) => i !== S.ed);
+    const xr = REFS ? (REFS[k] || []) : null;
+    p.innerHTML = '<div class="row sp"><h2 class="red" style="font-size:13px;font-weight:600">' + esc(ref(k)) + '</h2><button id="px" class="lnk muted" aria-label="Close study">✕</button></div>'
+      + '<p class="serif" lang="' + ED[S.ed].lang + '" style="font-size:19px;line-height:1.55">' + esc(txt(k, S.ed)) + '</p>'
+      + '<div class="row"><button class="lnk" id="pmark">' + (S.marks[k] ? 'Bookmarked ✓' : 'Bookmark') + '</button><button class="lnk muted" id="pcopy">Copy verse</button></div>'
+      + '<section><h3 class="lab" style="margin-bottom:10px">Compare</h3>' + others.map((i) => '<p class="muted" style="font-size:12px;margin-top:10px">' + esc(ED[i].code) + '</p><p class="serif" lang="' + ED[i].lang + '" style="font-size:16px;line-height:1.6">' + (T[i] ? esc(txt(k, i)) || '—' : 'Loading…') + '</p>').join('') + '</section>'
+      + '<section><label class="lab" for="note">Note</label><textarea id="note" rows="3" placeholder="Write in the margin…" style="margin-top:10px">' + esc(S.notes[k] || '') + '</textarea></section>'
+      + '<section><h3 class="lab" style="margin-bottom:10px">Cross-references</h3>' + (xr === null ? '<p class="muted">Loading…</p>' : xr.length ? xr.map((x) => '<button class="xr" data-k="' + x + '"><span style="font-size:12px;font-weight:500">' + esc(ref(x)) + '</span><span class="serif muted" style="font-size:15px;line-height:1.5">' + esc(txt(x)) + '</span></button>').join('') : '<p class="muted">None listed for this verse.</p>') + '</section>';
+    $('#px').onclick = closePanel;
+    $('#pmark').onclick = () => { if (S.marks[k]) delete S.marks[k]; else S.marks[k] = Date.now(); save(); draw(); };
+    $('#pcopy').onclick = () => { try { navigator.clipboard.writeText(txt(k, S.ed) + ' — ' + ref(k) + ' (' + ED[S.ed].code + ')').then(() => { $('#pcopy').textContent = 'Copied'; }, () => {}); } catch (e) {} };
+    $('#note').oninput = (e) => { if (e.target.value.trim()) S.notes[k] = e.target.value; else delete S.notes[k]; save(); };
+    p.querySelectorAll('.xr').forEach((b) => { b.onclick = () => goKey(b.dataset.k, 'Cross-reference'); });
+  };
+  draw();
+  Promise.all(ED.map((e, i) => load(i)).concat([loadRefs()])).then(() => { if (!p.hidden) { const n = $('#note'), v = n && n.value; draw(); if (v != null) $('#note').value = v; } });
+}
+
+/* ---------- go to ---------- */
+const ALIAS = { jn: 'john', mt: 'matthew', mk: 'mark', lk: 'luke', ps: 'psalms', psalm: 'psalms', song: 'songofsolomon', rev: 'revelation' };
+function parseRef(q) {
+  const m = q.trim().toLowerCase().match(/^(\d?\s*[a-z][a-z ]*?)\s*(\d+)?(?:\s*[:.,\s]\s*(\d+))?$/); if (!m) return [];
+  let name = m[1].replace(/\s+/g, ''); name = ALIAS[name] || name;
+  const out = [];
+  K().forEach((b, i) => { if (b.n.toLowerCase().replace(/\s+/g, '').indexOf(name) === 0) { const c = m[2] ? +m[2] : 1; if (c <= b.c.length) { const v = m[3] && +m[3] <= b.c[c - 1].length ? +m[3] : null; out.push({ b: i, c: c, v: v, exact: !!m[2] }); } } });
+  return out;
+}
+function vGo() {
+  return '<div class="col wide" style="max-width:960px;display:flex;flex-direction:column;gap:44px">'
+    + '<section><h1 class="lab" style="margin-bottom:8px"><label for="q">Go to, or search the text</label></h1><input id="q" type="text" autocomplete="off" placeholder="john 3:16"><div id="hits"></div></section>'
+    + '<section id="chsec"></section>'
+    + '<section><h2 class="lab" style="margin-bottom:12px">Old Testament</h2><div class="books">' + K().slice(0, 39).map((b, i) => '<button data-b="' + i + '">' + esc(b.n) + '</button>').join('') + '</div></section>'
+    + '<section><h2 class="lab" style="margin-bottom:12px">New Testament</h2><div class="books">' + K().slice(39).map((b, i) => '<button data-b="' + (39 + i) + '">' + esc(b.n) + '</button>').join('') + '</div></section>'
+    + about() + '</div>';
+}
+function bindGo() {
+  let book = S.last[0];
+  const chs = () => { $('#chsec').innerHTML = '<h2 class="lab" style="margin-bottom:12px">' + esc(bname(book)) + ' · chapter</h2><div class="chs">' + K()[book].c.map((_, i) => '<button data-c="' + (i + 1) + '"' + (book === S.last[0] && i + 1 === S.last[1] ? ' aria-current="true"' : '') + '>' + (i + 1) + '</button>').join('') + '</div>';
+    document.querySelectorAll('.books button').forEach((b) => { b.style.color = +b.dataset.b === book ? 'var(--accent)' : ''; b.style.fontWeight = +b.dataset.b === book ? '500' : ''; }); };
+  chs();
+  $('#chsec').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) go(book, +b.dataset.c, null, 'Go to'); };
+  document.querySelectorAll('.books').forEach((el) => { el.onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { book = +b.dataset.b; chs(); $('#chsec').scrollIntoView({ block: 'center', behavior: 'smooth' }); } }; });
+  let refsHit = [], limit = 30;
+  const draw = () => {
+    const q = $('#q').value.trim(); refsHit = q ? parseRef(q) : []; let h = '';
+    refsHit.slice(0, 5).forEach((r, i) => { const k = r.b + '.' + r.c + (r.v ? '.' + r.v : ''); h += '<button class="item" data-go="' + k + '"><span class="r" style="flex-basis:160px">' + esc(ref(k)) + '</span><span class="x muted" style="font-size:15px">' + esc(txt(r.b + '.' + r.c + '.' + (r.v || 1)).slice(0, 90)) + '</span>' + (i === 0 ? '<span class="via">Enter ↵</span>' : '') + '</button>'; });
+    if (refsHit.length && refsHit[0].exact === false) { book = refsHit[0].b; chs(); }
+    const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+    if (q.length >= 3 && words.length) {
+      const found = []; let total = 0;
+      K().forEach((bk, b) => bk.c.forEach((ch, c) => ch.forEach((s, v) => { const z = s.toLowerCase(); if (words.every((w) => z.indexOf(w) >= 0)) { total++; if (found.length < limit) found.push([b + '.' + (c + 1) + '.' + (v + 1), s]); } })));
+      h += '<p class="muted" style="padding:16px 0 8px;font-size:13px">' + fmt(total) + (total === 1 ? ' verse contains' : ' verses contain') + ' “' + esc(q) + '” in the KJV</p>'
+        + found.map((f) => '<button class="item" data-search="' + f[0] + '"><span class="r">' + esc(ref(f[0])) + '</span><span class="x">' + esc(f[1]) + '</span></button>').join('')
+        + (total > found.length ? '<button class="lnk" id="more">Show more</button>' : '');
+    }
+    $('#hits').innerHTML = h;
+    const more = $('#more'); if (more) more.onclick = () => { limit += 60; draw(); };
+  };
+  $('#q').oninput = () => { limit = 30; draw(); };
+  $('#q').onkeydown = (e) => { if (e.key === 'Enter' && refsHit.length) { const r = refsHit[0]; go(r.b, r.c, r.v, 'Go to'); } };
+  $('#hits').onclick = (e) => { const g = e.target.closest('[data-go]'), s = e.target.closest('[data-search]'); if (g) goKey(g.dataset.go, 'Go to'); else if (s) goKey(s.dataset.search, 'Search'); };
+  $('#q').focus();
+}
+
+/* ---------- parallel editions ---------- */
+function vParallel() {
+  const b = S.last[0], c = S.last[1], eds = S.par.filter((i) => i < ED.length), free = ED.map((e, i) => i).filter((i) => eds.indexOf(i) < 0);
+  const cols = 'grid-template-columns:repeat(auto-fit,minmax(min(' + (eds.length > 3 ? 180 : 230) + 'px,100%),1fr))';
+  const max = Math.max.apply(null, eds.map((i) => (T[i] ? T[i][b].c[c - 1].length : 0)));
+  let rows = '';
+  for (let n = 1; n <= max; n++) { const k = b + '.' + c + '.' + n, h = S.hl[k];
+    rows += '<div class="prow' + (h ? ' c' + h : '') + '"><span class="n tn">' + n + '</span><div class="pgrid" style="flex:1;min-width:0;' + cols + '">' + eds.map((i) => '<p lang="' + ED[i].lang + '">' + (T[i] ? esc(txt(k, i)) : '…') + '</p>').join('') + '</div></div>'; }
+  const pv = step(-1), nx = step(1);
+  return '<div class="col wide" style="padding-top:40px"><div class="row sp wrap" style="align-items:flex-end;margin-bottom:28px"><h1 class="big">' + esc(one(b)) + ' <span class="red">' + c + '</span></h1>'
+    + '<div class="row wrap"><span class="muted" style="font-size:13px">' + eds.length + ' of ' + MAXED + ' editions</span>'
+    + (eds.length < MAXED && free.length ? free.map((i) => '<button class="lnk" data-add="' + i + '" style="padding:0 14px;border:1px solid var(--ink);border-radius:10px">+ ' + esc(ED[i].code) + '</button>').join('') : '') + '</div></div>'
+    + (free.length ? '' : '<p class="muted" style="font-size:13px;margin:-12px 0 20px">All ' + ED.length + ' editions bundled with this model are open. Two more slots are free for licensed translations.</p>')
+    + '<div class="prow" style="padding:0"><span class="n"></span><div class="pgrid" style="flex:1;min-width:0;' + cols + '">' + eds.map((i) => '<div class="phead"><span><b style="font-weight:600">' + esc(ED[i].code) + '</b> <span class="muted">' + esc(ED[i].name) + '</span></span>' + (eds.length > 1 ? '<button class="lnk muted" data-rm="' + i + '" aria-label="Remove ' + esc(ED[i].name) + '">✕</button>' : '') + '</div>').join('') + '</div></div>'
+    + rows
+    + '<div class="pager row sp">' + (pv ? '<button class="lnk" style="font-weight:400" data-pstep="-1">← ' + esc(ref(pv.join('.'))) + '</button>' : '<span></span>') + '<a class="lnk" style="font-weight:400" href="#read">Back to one edition</a>' + (nx ? '<button class="lnk" data-pstep="1" style="color:var(--ink)">' + esc(ref(nx.join('.'))) + ' →</button>' : '<span></span>') + '</div></div>';
+}
+function bindParallel() {
+  S.par.forEach((i) => { if (!T[i]) load(i).then(() => { if (route() === 'parallel') render(); }); });
+  $('#view').onclick = (e) => { const a = e.target.closest('[data-add]'), r = e.target.closest('[data-rm]'), s = e.target.closest('[data-pstep]');
+    if (a && S.par.length < MAXED) { S.par.push(+a.dataset.add); save(); render(); }
+    else if (r) { S.par = S.par.filter((i) => i !== +r.dataset.rm); save(); render(); }
+    else if (s) { const n = step(+s.dataset.pstep); if (n) { S.last = n; logOpen(n.join('.'), 'Parallel'); save(); render(); window.scrollTo(0, 0); } } };
+}
+
+/* ---------- library, memory lane, progress ---------- */
+function subnav(on) { return '<nav class="tabs" aria-label="Sections">' + [['library', 'Library'], ['memory', 'Memory lane'], ['progress', 'Progress']].map((x) => '<a href="#' + x[0] + '"' + (x[0] === on ? ' aria-current="page"' : '') + '>' + x[1] + '</a>').join('') + '</nav>'; }
+function about() {
+  return '<p class="about">Model site. ' + (stored ? 'Your marks, notes and reading history are kept in this browser only.' : 'This browser is not letting the page save, so marks will be lost when you leave.') + ' Texts via <a href="https://github.com/thiagobodruk/bible">Bible JSON</a>: King James Version, American Standard Version, Indian Revised Version Malayalam © Bridge Connectivity Solutions, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Verse numbering may differ between editions. Cross-references from <a href="https://www.openbible.info/labs/cross-references/">OpenBible.info</a> (CC BY).</p>';
+}
+const korder = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };
+function vLibrary() {
+  const ulKeys = {}; Object.keys(S.ul).forEach((x) => { ulKeys[x.slice(x.indexOf(':') + 1)] = +x.slice(0, x.indexOf(':')); });
+  const all = {}; [S.hl, ulKeys, S.notes, S.marks].forEach((o) => Object.keys(o).forEach((k) => { all[k] = 1; }));
+  const f = S.lib, keys = Object.keys(all).filter((k) => f === 'All' || (f === 'Highlights' && S.hl[k]) || (f === 'Underlines' && k in ulKeys) || (f === 'Notes' && S.notes[k]) || (f === 'Bookmarks' && S.marks[k])).sort(korder);
+  const list = keys.map((k) => { const kinds = []; if (S.hl[k]) kinds.push('Highlight'); if (k in ulKeys) kinds.push('Underline'); if (S.notes[k]) kinds.push('Note'); if (S.marks[k]) kinds.push('Bookmark');
+    const e = k in ulKeys ? ulKeys[k] : 0, body = k in ulKeys && T[e] ? segs(k, e, txt(k, e)) : esc(txt(k));
+    return '<button class="item" data-k="' + k + '"><span class="r">' + esc(ref(k)) + '<br><span class="muted" style="font-weight:400;font-size:12px">' + kinds.join(' · ') + '</span></span><span class="x"><span' + (S.hl[k] ? ' class="c' + S.hl[k] + '" style="border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone"' : '') + '>' + body + '</span>' + (S.notes[k] ? '<span class="muted" style="display:block;margin-top:8px;font:14px/1.5 var(--sans)">' + esc(S.notes[k]) + '</span>' : '') + '</span></button>'; }).join('');
+  return '<div class="col"><h1 class="big" style="margin-bottom:20px">Library</h1>' + subnav('library')
+    + '<div class="tabs" style="border:0;margin-top:12px" role="group" aria-label="Filter">' + ['All', 'Highlights', 'Underlines', 'Notes', 'Bookmarks'].map((x) => '<button data-lib="' + x + '" aria-pressed="' + (x === f) + '">' + x + '</button>').join('') + '</div>'
+    + (list || '<p class="empty">Nothing here yet. In the reader, click a verse to highlight it, or drag across words to underline them.</p>') + about() + '</div>';
+}
+function vMemory() {
+  const sort = S.msort, dayF = vMemory.day || '';
+  const rows = S.log.map((l) => { const d = new Date(l.t); return { t: l.t, d: dkey(d), time: pad(d.getHours()) + ':' + pad(d.getMinutes()), k: l.k, via: l.via, b: +l.k.split('.')[0] }; }).filter((r) => !dayF || r.d === dayF);
+  const groups = [], add = (key, title, sub, html) => { let g = groups.filter((x) => x.key === key)[0]; if (!g) { g = { key: key, title: title, sub: sub, items: [] }; groups.push(g); } g.items.push(html); };
+  const y = new Date(); y.setDate(y.getDate() - 1); const yk = dkey(y), tk = today();
+  const item = (r, when) => '<button class="item" data-k="' + r.k + '"><span class="w">' + when + '</span><span class="r" style="flex-basis:110px">' + esc(ref(r.k)) + '</span><span class="x" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(txt(r.k)) + '</span><span class="via">' + esc(r.via) + '</span></button>';
+  if (sort === 'By book') rows.slice().sort((a, b) => a.b - b.b || b.t - a.t).forEach((r) => add('b' + r.b, bname(r.b), '', item(r, (+r.d.slice(8)) + ' ' + MONTHS[+r.d.slice(5, 7) - 1].slice(0, 3))));
+  else rows.slice().sort((a, b) => (sort === 'Oldest' ? a.t - b.t : b.t - a.t)).forEach((r) => add(r.d, r.d === tk ? 'Today' : r.d === yk ? 'Yesterday' : longDay(r.d), r.d === tk || r.d === yk ? longDay(r.d) : '', item(r, r.time)));
+  return '<div class="col"><h1 class="big" style="margin-bottom:20px">Memory lane</h1>' + subnav('memory')
+    + '<div class="row sp wrap" style="padding:12px 0 0"><div class="tabs" style="border:0" role="group" aria-label="Sort">' + ['Newest', 'Oldest', 'By book'].map((x) => '<button data-msort="' + x + '" aria-pressed="' + (x === sort) + '">' + x + '</button>').join('') + '</div>'
+    + '<div class="row" style="font-size:13px"><label for="mday" class="muted">Day</label><input id="mday" type="date" max="' + tk + '" value="' + dayF + '" style="height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:none">' + (dayF ? '<button class="lnk" id="mclear">All days</button>' : '') + '</div></div>'
+    + (groups.length ? groups.map((g) => '<section style="padding-top:24px"><h2 style="font-size:13px;font-weight:600;margin-bottom:10px">' + esc(g.title) + ' <span class="muted" style="font-weight:400;margin-left:8px">' + esc(g.sub || (sort === 'By book' ? g.items.length + (g.items.length === 1 ? ' visit' : ' visits') : '')) + '</span></h2>' + g.items.join('') + '</section>').join('') : '<p class="empty">' + (dayF ? 'Nothing was opened on this day.' : 'Every chapter and verse you open will be listed here.') + '</p>')
+    + about() + '</div>';
+}
+function meter(label, a, A) { return '<div class="meter"><div class="row sp" style="font-size:14px"><span>' + label + '</span><span class="tn"><b style="font-weight:500">' + fmt(a) + '</b> <span class="muted">of ' + fmt(A) + '</span></span></div><i><i style="width:' + (A ? (a / A * 100).toFixed(1) : 0) + '%"></i></i></div>'; }
+function vProgress() {
+  const now = new Date(), tk = today(), mo = tk.slice(0, 8), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), mname = MONTHS[now.getMonth()];
+  let mOpens = 0, mRead = 0, dots = '';
+  for (let d = 1; d <= dim; d++) { const x = S.days[mo + pad(d)], isT = d === now.getDate(); if (x) { mOpens += x.o; if (x.r > 0) mRead++; }
+    dots += '<i class="' + (isT ? 'td' : d > now.getDate() ? '' : x && x.r > 0 ? 'rd' : x && x.o > 0 ? 'o' : '') + '" title="' + d + ' ' + mname + '"></i>'; }
+  const p = plan(), all = tally(Array.from({ length: 66 }, (_, i) => i)); let planHtml;
+  if (p) { const t = tally(p.books), dn = planDay(), expect = Math.min(t.C, Math.floor((dn - 1) * t.C / p.days)), behind = expect - t.c;
+    planHtml = '<div class="row sp wrap" style="align-items:baseline"><p class="serif" style="font-size:28px">' + esc(p.name) + '</p>' + (t.next ? '<button class="lnk" id="cont">Day ' + dn + ' of ' + p.days + ' · Continue with ' + esc(ref(t.next.join('.'))) + ' →</button>' : '<span class="lnk">Plan complete ✓</span>') + '</div>'
+      + '<p class="muted" style="font-size:13px;margin-top:-12px">' + (t.c >= t.C ? 'Every chapter read.' : behind > 0 ? behind + (behind === 1 ? ' chapter' : ' chapters') + ' behind pace' : 'On pace') + '</p>'
+      + meter('Verses read', t.v, t.V) + meter('Chapters read', t.c, t.C) + meter('Books finished', t.b, t.B)
+      + (t.per.length <= 30 ? '<ul style="border-bottom:1px solid var(--line)">' + t.per.map((r) => '<li class="brow tn"><span style="flex:1 1 120px;font-weight:500">' + esc(bname(r.b)) + '</span><span class="muted" style="flex:0 0 150px">' + r.c + ' of ' + r.C + ' chapters</span><span class="muted" style="flex:0 0 170px">' + fmt(r.v) + ' of ' + fmt(r.V) + ' verses</span><span style="flex:0 0 56px;text-align:right" class="' + (r.c === r.C ? 'muted' : t.next && t.next[0] === r.b ? 'red' : 'muted') + '">' + (r.c === r.C ? 'Done' : t.next && t.next[0] === r.b ? 'Next' : '') + '</span></li>').join('') + '</ul>' : '')
+      + '<button class="lnk muted" id="stop" style="align-self:flex-start">Leave this plan</button>';
+  } else planHtml = '<p class="muted">No plan running. Start one below, or just read: chapters you mark as read are counted either way.</p>';
+  return '<div class="col"><h1 class="big" style="margin-bottom:20px">Progress</h1>' + subnav('progress')
+    + '<section style="padding:36px 0 44px;display:flex;flex-direction:column;gap:28px"><div class="figs">'
+    + '<div class="fig"><b class="red">' + streak() + '</b><span>day streak</span></div><div class="fig"><b>' + day(tk).o + '</b><span>' + (day(tk).o === 1 ? 'time' : 'times') + ' opened today</span></div>'
+    + '<div class="fig"><b>' + mOpens + '</b><span>' + (mOpens === 1 ? 'time' : 'times') + ' opened in ' + mname + '</span></div><div class="fig"><b>' + mRead + '</b><span>of ' + now.getDate() + ' days read in ' + mname + '</span></div></div>'
+    + '<div><div class="dots" role="img" aria-label="' + mname + ': read on ' + mRead + ' days">' + dots + '</div><div class="row sp muted" style="font-size:12px;margin-top:8px"><span>1 ' + mname.slice(0, 3) + '</span><span>solid = read · outline = opened · red = today</span><span>' + dim + ' ' + mname.slice(0, 3) + '</span></div></div></section>'
+    + '<section style="display:flex;flex-direction:column;gap:22px"><h2 class="lab">Reading plan</h2>' + planHtml + '</section>'
+    + '<section style="padding-top:44px;display:flex;flex-direction:column;gap:22px"><h2 class="lab">All reading</h2>' + meter('Verses read', all.v, all.V) + meter('Chapters read', all.c, all.C) + meter('Books finished', all.b, all.B) + '</section>'
+    + '<section style="padding-top:44px"><h2 class="lab" style="margin-bottom:14px">Plans</h2><ul style="border-bottom:1px solid var(--line)">' + PLANS.map((x) => { const t = tally(x.books); return '<li class="brow sp" style="min-height:60px"><span><b style="font-weight:500">' + esc(x.name) + '</b> <span class="muted">· ' + (t.B > 1 ? t.B + ' books · ' : '') + fmt(t.C) + ' chapters · ' + fmt(t.V) + ' verses</span></span>' + (p && p.id === x.id ? '<span class="muted">Running</span>' : '<button class="lnk" data-plan="' + x.id + '">Start</button>') + '</li>'; }).join('') + '</ul></section>'
+    + about() + '</div>';
+}
+function bindLists() {
+  $('#view').onclick = (e) => {
+    const k = e.target.closest('[data-k]'), lib = e.target.closest('[data-lib]'), ms = e.target.closest('[data-msort]'), pl = e.target.closest('[data-plan]');
+    if (k) goKey(k.dataset.k, route() === 'memory' ? 'Memory lane' : 'Library');
+    else if (lib) { S.lib = lib.dataset.lib; save(); render(); }
+    else if (ms) { S.msort = ms.dataset.msort; save(); render(); }
+    else if (pl) { S.plan = { id: pl.dataset.plan, start: today() }; save(); render(); }
+    else if (e.target.id === 'mclear') { vMemory.day = ''; render(); }
+    else if (e.target.id === 'stop') { S.plan = null; save(); render(); }
+    else if (e.target.id === 'cont') { const t = tally(plan().books); if (t.next) go(t.next[0], t.next[1], null, 'Reading plan'); }
+  };
+  const md = $('#mday'); if (md) md.onchange = () => { vMemory.day = md.value; render(); };
+}
+
+/* ---------- explore: people, places, map ---------- */
+const PEOPLE = [
+  ['Noah', 'No(ah|e)', 'Built the ark at God’s command and came through the flood with his family. The rainbow was given as the sign of the covenant made with him.'],
+  ['Abraham', 'Abra(ha)?m', 'Called out of Ur to a land he had not seen, and promised descendants beyond counting. First named Abram; father of Isaac.'],
+  ['Moses', 'Moses', 'Drawn from the Nile as an infant, called at the burning bush, and sent to lead Israel out of Egypt. He received the law at Sinai.'],
+  ['Ruth', 'Ruth', 'A Moabite widow who stayed with her mother-in-law Naomi and came with her to Bethlehem. She married Boaz and became the great-grandmother of David.'],
+  ['David', 'David', 'A shepherd of Bethlehem, anointed by Samuel, who became the second king of Israel. Many of the Psalms bear his name.'],
+  ['Elijah', 'Eli(jah|as)', 'A prophet of Israel in the days of Ahab, who called down fire on Mount Carmel and heard the still small voice at Horeb. He was taken up by a whirlwind.'],
+  ['Esther', 'Esther', 'A Jewish orphan raised by her cousin Mordecai who became queen of Persia. She risked her life to save her people from Haman’s plot.'],
+  ['Daniel', 'Daniel', 'A Jewish exile who served in the courts of Babylon and Persia. He interpreted dreams and visions and was delivered from the lions’ den.'],
+  ['Peter', 'Peter', 'A fisherman of Galilee, also called Simon and Cephas, and one of the twelve. He denied Jesus, was restored, and preached at Pentecost.'],
+  ['Paul', 'Paul', 'Saul of Tarsus, who persecuted the church until his conversion on the road to Damascus. He carried the gospel across the Roman world and wrote many of the letters.']
+];
+const PLACES = [
+  ['Jerusalem', 'Jerusalem', 'The city David took and made his capital, where Solomon built the temple.', 'Jerusalem. The old city stands on the same hills.', 31.78, 35.23, 'land', 'l'],
+  ['Bethlehem', 'Beth-?lehem', 'The town of Ruth and of David, and the birthplace of Jesus.', 'Bethlehem, in the West Bank, about 9 km south of Jerusalem.', 31.70, 35.20, 'land', 'l'],
+  ['Nazareth', 'Nazareth', 'The town in Galilee where Jesus grew up.', 'Nazareth, in northern Israel.', 32.70, 35.30, 'land', 'l'],
+  ['Capernaum', 'Capernaum', 'A fishing town on the Sea of Galilee where Jesus lived and taught during his ministry.', 'Ruins at Kfar Nahum, on the north-west shore of the Sea of Galilee in Israel.', 32.88, 35.58, 'land', 'l'],
+  ['Jericho', 'Jericho', 'The walled city that fell before Joshua, in the Jordan valley below Jerusalem.', 'Jericho, in the West Bank, near the Jordan River north of the Dead Sea.', 31.86, 35.46, 'land', 'r'],
+  ['Damascus', 'Damascus', 'An ancient Aramean city. Saul was travelling here when he was converted.', 'Damascus, the capital of Syria.', 33.51, 36.29, 'world', 'r'],
+  ['Nineveh', 'Nineveh?', 'The capital of Assyria, and the city Jonah was sent to warn.', 'Ruins on the east bank of the Tigris, opposite Mosul in Iraq.', 36.36, 43.15, 'world', 'l'],
+  ['Babylon', 'Babylon', 'The city of Nebuchadnezzar, where Judah was carried into exile.', 'Ruins near Hillah in Iraq, about 85 km south of Baghdad.', 32.54, 44.42, 'world', 'l'],
+  ['Ephesus', 'Ephesus', 'A great port of Roman Asia, where Paul taught for more than two years.', 'Ruins near Selçuk, on the west coast of Turkey.', 37.94, 27.34, 'world', 'r'],
+  ['Corinth', 'Corinth', 'A Greek trading city where Paul founded a church and stayed eighteen months.', 'Ancient Corinth, a few kilometres south-west of the modern city of Corinth in Greece.', 37.91, 22.88, 'world', 'l'],
+  ['Rome', 'Rome', 'The capital of the empire. Paul wrote to its church and was brought here as a prisoner.', 'Rome, Italy.', 41.90, 12.50, 'world', 'r']
+];
+const FOUND = {};
+function findAll(name, pat) {
+  if (FOUND[name]) return FOUND[name];
+  const rx = new RegExp('\\b' + pat + '\\b'), hits = [], by = [];
+  K().forEach((bk, b) => { let n = 0; bk.c.forEach((ch, c) => ch.forEach((s, v) => { if (rx.test(s)) { n++; hits.push(b + '.' + (c + 1) + '.' + (v + 1)); } })); if (n) by.push([bk.n, n]); });
+  return (FOUND[name] = { hits: hits, by: by });
+}
+function mapHtml(sel, scale) {
+  const B = scale === 'land' ? { x0: 34, x1: 36.6, y0: 31, y1: 33.4, st: 0.5, w: 420, ar: '0.92' } : { x0: 10, x1: 48, y0: 29, y1: 45, st: 5, w: 640, ar: '1.92' };
+  const px = (lon) => ((lon - B.x0) / (B.x1 - B.x0) * 100).toFixed(2) + '%', py = (lat) => ((B.y1 - lat) / (B.y1 - B.y0) * 100).toFixed(2) + '%';
+  let h = '';
+  for (let v = Math.ceil(B.x0 / B.st + 0.001) * B.st; v < B.x1; v += B.st) h += '<i class="gl" style="top:0;bottom:0;width:1px;left:' + px(v) + '"></i>' + (v % 1 === 0 ? '<span class="tk" aria-hidden="true" style="bottom:4px;margin-left:4px;left:' + px(v) + '">' + v + '°E</span>' : '');
+  for (let v = Math.ceil(B.y0 / B.st + 0.001) * B.st; v < B.y1; v += B.st) h += '<i class="gl" style="left:0;right:0;height:1px;top:' + py(v) + '"></i>' + (v % 1 === 0 ? '<span class="tk" aria-hidden="true" style="left:4px;margin-top:2px;top:' + py(v) + '">' + v + '°N</span>' : '');
+  (scale === 'land' ? [['Mediterranean Sea', 32.35, 34.12], ['Sea of Galilee', 32.78, 35.68], ['Dead Sea', 31.45, 35.56]] : [['Mediterranean Sea', 34.4, 17.5], ['Black Sea', 43.3, 31.5]]).forEach((s) => { h += '<span class="sea" style="left:' + px(s[2]) + ';top:' + py(s[1]) + '">' + s[0] + '</span>'; });
+  PLACES.filter((p) => p[6] === scale || (scale === 'world' && p[0] === 'Jerusalem')).forEach((p) => { const side = scale === 'world' && p[0] === 'Jerusalem' ? 'l' : p[7];
+    h += '<button class="dot ' + side + '" data-place="' + p[0] + '" aria-pressed="' + (p[0] === sel) + '" style="left:' + px(p[5]) + ';top:' + py(p[4]) + '"><i></i><span>' + p[0] + '</span></button>'; });
+  return '<div class="map" style="max-width:' + B.w + 'px;aspect-ratio:' + B.ar + '">' + h + '</div>';
+}
+function vExplore() {
+  const isPlace = S.etab === 'Places', list = isPlace ? PLACES : PEOPLE, name = isPlace ? S.eplace : S.eperson, rec = list.filter((x) => x[0] === name)[0] || list[0];
+  const f = findAll(rec[0], rec[1]), lim = vExplore.lim || 12, scale = isPlace ? (vExplore.scale || rec[6]) : '';
+  return '<div class="col wide ex" style="display:flex"><aside><h1 class="big" style="font-size:40px;margin-bottom:16px">Explore</h1>'
+    + '<div class="tabs" style="margin-bottom:8px" role="group" aria-label="Show">' + ['People', 'Places'].map((t) => '<button data-etab="' + t + '" aria-pressed="' + (t === S.etab) + '">' + t + '</button>').join('') + '</div>'
+    + list.map((x) => '<button class="pick" data-pick="' + x[0] + '" aria-pressed="' + (x[0] === rec[0]) + '"><span>' + x[0] + '</span><span class="muted tn" style="font-size:12px;font-weight:400">' + fmt(findAll(x[0], x[1]).hits.length) + '</span></button>').join('') + '</aside>'
+    + '<article><header style="display:flex;flex-direction:column;gap:14px"><p class="lab">' + (isPlace ? 'Place' : 'Person') + '</p><h2 class="serif" style="font-size:clamp(48px,9vw,72px);font-weight:300;line-height:1;letter-spacing:-.03em">' + rec[0] + '</h2><p class="serif" style="max-width:620px;font-size:21px;line-height:1.55;text-wrap:pretty">' + rec[2] + '</p></header>'
+    + (isPlace ? '<section class="row wrap" style="align-items:flex-start;gap:28px 48px"><div style="flex:1 1 300px;min-width:0">' + mapHtml(rec[0], scale) + '<div class="row sp wrap muted" style="font-size:12px"><span>Placed by latitude and longitude</span><button class="lnk" id="scale" style="color:var(--ink)">' + (scale === 'land' ? 'Show the wider world' : 'Show the land') + '</button></div></div>'
+      + '<div style="flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:10px"><h3 class="lab">Where it is today</h3><p style="font-size:17px">' + rec[3] + '</p><p class="muted tn" style="font-size:13px">' + rec[4].toFixed(2) + '° N, ' + rec[5].toFixed(2) + '° E</p><a class="lnk red" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=' + rec[4] + '&mlon=' + rec[5] + '#map=' + (rec[6] === 'land' ? 11 : 9) + '/' + rec[4] + '/' + rec[5] + '">Open in OpenStreetMap ↗</a></div></section>' : '')
+    + '<section><div class="row sp wrap" style="align-items:baseline;padding-bottom:12px"><h3 class="lab">Verses naming ' + rec[0] + '</h3><span class="muted" style="font-size:13px">' + fmt(f.hits.length) + ' verses in ' + f.by.length + (f.by.length === 1 ? ' book' : ' books') + '</span></div>'
+    + '<p class="muted" style="font-size:13px;line-height:1.7;margin-bottom:20px">' + f.by.map((x) => esc(x[0]) + ' ' + x[1]).join('  ·  ') + '</p>'
+    + f.hits.slice(0, lim).map((k) => '<button class="item" data-k="' + k + '"><span class="r">' + esc(ref(k)) + '</span><span class="x">' + esc(txt(k)) + '</span></button>').join('')
+    + '<div class="row sp muted" style="border-top:1px solid var(--line);font-size:13px"><span>' + (lim < f.hits.length ? 'First ' + lim + ' of ' + fmt(f.hits.length) : 'All ' + fmt(f.hits.length)) + '</span>' + (lim < f.hits.length ? '<span class="row"><button class="lnk" id="exmore" style="color:var(--ink)">Show 50 more</button><button class="lnk" id="exall" style="color:var(--ink)">Show all</button></span>' : '<span class="lnk"></span>') + '</div></section></article></div>';
+}
+function bindExplore() {
+  $('#view').onclick = (e) => {
+    const t = e.target.closest('[data-etab]'), p = e.target.closest('[data-pick]'), d = e.target.closest('[data-place]'), k = e.target.closest('[data-k]');
+    if (t) { S.etab = t.dataset.etab; vExplore.lim = 12; vExplore.scale = null; }
+    else if (p) { if (S.etab === 'Places') { S.eplace = p.dataset.pick; vExplore.scale = null; } else S.eperson = p.dataset.pick; vExplore.lim = 12; }
+    else if (d) { S.eplace = d.dataset.place; vExplore.lim = 12; }
+    else if (k) { goKey(k.dataset.k, 'Explore'); return; }
+    else if (e.target.id === 'scale') { const cur = vExplore.scale || PLACES.filter((x) => x[0] === S.eplace)[0][6]; vExplore.scale = cur === 'land' ? 'world' : 'land'; }
+    else if (e.target.id === 'exmore') vExplore.lim = (vExplore.lim || 12) + 50;
+    else if (e.target.id === 'exall') vExplore.lim = 1e6;
+    else return;
+    save(); const y = window.scrollY; render(); window.scrollTo(0, y);
+  };
+}
+
+/* ---------- render ---------- */
+function render() {
+  if (!T[0]) return;
+  if (S.ed >= ED.length) S.ed = 0;
+  if (!T[S.ed]) { load(S.ed).then(render); }
+  const r = route(), v = $('#view'); v.onclick = null;
+  header(); applyPrefs();
+  if (r !== 'read') { hideBar(); closePanel(); }
+  v.innerHTML = { read: vRead, go: vGo, parallel: vParallel, library: vLibrary, memory: vMemory, progress: vProgress, explore: vExplore }[r]();
+  ({ read: bindRead, go: bindGo, parallel: bindParallel, library: bindLists, memory: bindLists, progress: bindLists, explore: bindExplore }[r])();
+}
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+document.addEventListener('keydown', (e) => {
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); location.hash = '#go'; }
+  else if (e.key === 'Escape') { closePanel(); hideBar(); $('#aamenu').hidden = true; }
+  else if (route() === 'read' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const n = step(e.key === 'ArrowLeft' ? -1 : 1); if (n) go(n[0], n[1]); }
+});
+applyPrefs();
+load(0).then(() => { if (!S.log.length) logOpen(S.last.join('.'), 'Reader'); save(); render(); }, () => { $('#view').innerHTML = '<div class="col"><p>The Bible text could not be loaded. Reload the page to try again.</p></div>'; });
+</script>
+</body>
+</html>
