@@ -34,6 +34,7 @@ const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo
 function plain(html) {
   return String(html || '')
     .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/?(?:p|div|li|h[1-6]|tr|blockquote)\b[^>]*>/gi, ' ')
     .replace(/<[^>]+>/g, '')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
