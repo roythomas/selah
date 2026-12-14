@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Selah — model site</title>
+<title>Selah</title>
 <meta name="claude:search" content="Selah is a working model of a quiet, minimal Bible reading and study website. A reader opens a chapter, clicks a verse to highlight it or drags across words to underline them, compares up to five editions side by side, and looks up people and places on a map. It also keeps a memory lane of opened verses, reading streaks and reading-plan progress. Near-white page, serif scripture text, one red accent.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Serif+Malayalam:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&display=swap" rel="stylesheet">
 <style>
@@ -148,6 +148,22 @@ main{min-height:calc(100vh - 56px)}
 @media (min-width:641px){body.panel main{padding-right:400px}}
 @media (max-width:640px){#panel{top:auto;max-height:78vh;border-left:0;border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.08)}}
 </style>
+<style>
+#pick{position:fixed;inset:0;z-index:40;background:color-mix(in srgb,var(--ink) 18%,transparent);display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px}
+#pick[hidden]{display:none}
+#pick>div{width:min(680px,100%);max-height:86vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:22px 26px 26px;box-shadow:0 24px 64px rgba(0,0,0,.12)}
+.langs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 6px}
+.langs button{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;font-size:13px}
+.langs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#plist .item{align-items:center}
+</style>
+<div id="pick" hidden><div role="dialog" aria-modal="true" aria-labelledby="pickh">
+  <div class="row sp"><h2 id="pickh" style="font-size:15px;font-weight:600">Languages and versions</h2><button class="lnk muted" id="pickx" aria-label="Close">✕</button></div>
+  <p class="muted" style="font-size:13px;margin-top:4px" id="pickwhy"></p>
+  <div class="langs" role="group" aria-label="Language" id="plangs"></div>
+  <label class="row muted" style="font-size:13px;gap:8px"><span>Other language code</span><input id="pcode" maxlength="12" placeholder="e.g. kn" style="width:90px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:none"></label>
+  <div id="plist" style="margin-top:14px"></div>
+</div></div>
 <div id="bar" hidden><div role="status"></div></div>
 <aside id="panel" aria-label="Study" hidden></aside>
 
@@ -156,21 +172,35 @@ main{min-height:calc(100vh - 56px)}
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ED = [
-  { code: 'KJV', name: 'King James Version', file: 'kjv.json', lang: 'en' },
-  { code: 'ASV', name: 'American Standard Version', file: 'asv.json', lang: 'en' },
-  { code: 'മലയാളം', name: 'Indian Revised Version, Malayalam', file: 'ml.json', lang: 'ml' }
+  { code: 'KJV', name: 'King James Version', file: 'kjv.json', lang: 'en', copyright: 'Public domain' },
+  { code: 'ASV', name: 'American Standard Version', file: 'asv.json', lang: 'en', copyright: 'Public domain' },
+  { code: 'മലയാളം', name: 'Indian Revised Version, Malayalam', file: 'ml.json', lang: 'ml', copyright: 'Indian Revised Version Malayalam © Bridge Connectivity Solutions, CC BY-SA 4.0' }
 ];
+const BUNDLED = ED.length;
 const MAXED = 5;
-const T = [], P = [];
+const USFM = 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
+const RTL = /^(ar|he|fa|ur|ps|sd|ug|yi|dv|ckb)(-|$)/i;
+const dirOf = (i) => (RTL.test(ED[i].lang || '') ? 'rtl' : 'ltr');
+const T = [], P = [], RC = {}, RP = {}, RERR = {};
 let REFS = null, REFP = null;
-function load(i) { return P[i] || (P[i] = fetch(ED[i].file).then((r) => r.json()).then((d) => (T[i] = d))); }
+function load(i) { if (ED[i].remote) return Promise.resolve(); return P[i] || (P[i] = fetch(ED[i].file).then((r) => r.json()).then((d) => (T[i] = d))); }
+/* one chapter of any edition: bundled from its file, licensed ones through the YouVersion proxy */
+function chap(i, b, c) { const e = ED[i]; if (!e) return null; if (!e.remote) return T[i] && T[i][b] ? T[i][b].c[c - 1] || [] : null; return RC[i + ':' + b + '.' + c] || null; }
+function ensure(i, b, c) {
+  const e = ED[i]; if (!e) return Promise.resolve();
+  if (!e.remote) return load(i);
+  const k = i + ':' + b + '.' + c; if (RC[k] || RERR[k]) return Promise.resolve();
+  return RP[k] || (RP[k] = fetch('/api/chapter?id=' + e.id + '&book=' + USFM[b] + '&c=' + c).then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.error || 'Could not load'); RC[k] = d.verses; }))
+    .catch((err) => { RERR[k] = err.message || 'Could not load'; }).finally(() => { delete RP[k]; }));
+}
 function loadRefs() { return REFP || (REFP = fetch('refs.json').then((r) => r.json()).then((d) => { REFS = {}; d.forEach((x) => { REFS[x[0]] = x[1]; }); })); }
 
 /* ---------- state, kept in this browser ---------- */
 const KEY = 'selah-model-v1';
-let S = { theme: null, size: 21, layout: 'verses', nums: true, ed: 0, last: [42, 1], hl: {}, ul: {}, notes: {}, marks: {}, log: [], days: {}, read: {}, plan: null, par: [0, 1], lib: 'All', msort: 'Newest', etab: 'Places', eperson: 'Abraham', eplace: 'Bethlehem' };
+let S = { remote: [], theme: null, size: 21, layout: 'verses', nums: true, ed: 0, last: [42, 1], hl: {}, ul: {}, notes: {}, marks: {}, log: [], days: {}, read: {}, plan: null, par: [0, 1], lib: 'All', msort: 'Newest', etab: 'Places', eperson: 'Abraham', eplace: 'Bethlehem' };
 let stored = true;
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) { stored = false; }
+(S.remote || []).forEach((r) => ED.push(Object.assign({ remote: true }, r)));
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { stored = false; } }
 const pad = (n) => String(n).padStart(2, '0');
 const dkey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -183,7 +213,7 @@ const K = () => T[0];
 const bname = (b) => K()[b].n;
 const one = (b) => (bname(b) === 'Psalms' ? 'Psalm' : bname(b));
 function ref(k) { const p = String(k).split('.'); return one(+p[0]) + ' ' + p[1] + (p[2] ? ':' + p[2] : ''); }
-function txt(k, e) { const p = String(k).split('.'), t = T[e || 0]; const c = t && t[+p[0]] && t[+p[0]].c[+p[1] - 1]; return (c && c[(+p[2] || 1) - 1]) || ''; }
+function txt(k, e) { const p = String(k).split('.'), c = chap(e || 0, +p[0], +p[1]); return (c && c[(+p[2] || 1) - 1]) || ''; }
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -250,11 +280,11 @@ function applyPrefs() {
 }
 function header() {
   $('#here').textContent = T[0] ? ref(S.last[0] + '.' + S.last[1]) : 'Selah';
-  $('#edsel').innerHTML = ED.map((e, i) => '<option value="' + i + '"' + (i === S.ed ? ' selected' : '') + '>' + esc(e.code) + '</option>').join('');
+  $('#edsel').innerHTML = ED.map((e, i) => '<option value="' + i + '"' + (i === S.ed ? ' selected' : '') + '>' + esc(e.code) + '</option>').join('') + '<option value="more">More languages and versions…</option>';
   const r = route();
   document.querySelectorAll('#top nav a').forEach((a) => { if (a.getAttribute('href') === '#' + r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
-$('#edsel').onchange = (e) => { S.ed = +e.target.value; save(); load(S.ed).then(render); };
+$('#edsel').onchange = (e) => { if (e.target.value === 'more') { e.target.value = String(S.ed); picker('read'); return; } S.ed = +e.target.value; save(); render(); };
 $('#aabtn').onclick = () => { const m = $('#aamenu'); m.hidden = !m.hidden; $('#aabtn').setAttribute('aria-expanded', !m.hidden); };
 $('#aamenu').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.theme) S.theme = b.dataset.theme; if (b.dataset.layout) S.layout = b.dataset.layout; save(); applyPrefs(); if (route() === 'read') render(); };
 $('#size').oninput = (e) => { S.size = +e.target.value; save(); const t = $('#text'); if (t) t.style.fontSize = S.size + 'px'; };
@@ -268,7 +298,8 @@ function segs(k, e, s) {
   return out + esc(s.slice(at));
 }
 function verseHtml(b, c) {
-  const vs = (T[S.ed] || T[0])[b].c[c - 1];
+  const vs = chap(S.ed, b, c);
+  if (!vs) { const err = RERR[S.ed + ':' + b + '.' + c]; return '<span class="muted" style="font:15px var(--sans)">' + (err ? esc(err) + '. <button class="lnk" id="retry" style="color:var(--ink)">Try again</button>' : 'Loading ' + esc(ED[S.ed].code) + '…') + '</span>'; }
   return vs.map((s, i) => { const k = b + '.' + c + '.' + (i + 1), h = S.hl[k];
     return '<span class="v' + (h ? ' c' + h : '') + '" id="v' + (i + 1) + '" data-n="' + (i + 1) + '" role="button" tabindex="0"><sup>' + (i + 1) + '</sup><span class="t" id="vt' + (i + 1) + '">' + segs(k, S.ed, s) + '</span> </span>'; }).join('');
 }
@@ -277,7 +308,8 @@ function vRead() {
   const inPlan = p && p.books.indexOf(b) >= 0, done = !!S.read[b + '.' + c];
   return '<article class="col reader">'
     + '<h1><span class="lab">' + esc(bname(b)) + '</span><span class="num">' + c + '</span></h1>'
-    + '<div id="text" lang="' + ED[S.ed].lang + '" class="' + S.layout + (S.nums ? '' : ' nonums') + '" style="font-size:' + S.size + 'px">' + verseHtml(b, c) + '</div>'
+    + '<div id="text" lang="' + esc(ED[S.ed].lang) + '" dir="' + dirOf(S.ed) + '" class="' + S.layout + (S.nums ? '' : ' nonums') + '" style="font-size:' + S.size + 'px">' + verseHtml(b, c) + '</div>'
+    + '<p class="muted" style="margin-top:28px;font-size:12px">' + esc(ED[S.ed].code + ' · ' + (ED[S.ed].copyright || ED[S.ed].name)) + '</p>'
     + '<div class="endrow row sp wrap"><a class="lnk" style="font-weight:400" href="#progress">' + (inPlan ? esc(p.name) + ' · Day ' + planDay() : 'Reading progress') + '</a>'
     + '<button class="lnk" id="mark" style="color:var(--ink)">' + (done ? 'Read ✓' : 'Mark as read') + '</button></div>'
     + '<div class="pager row sp">' + (pv ? '<button class="lnk" style="font-weight:400" data-step="-1">← ' + esc(ref(pv.join('.'))) + '</button>' : '<span></span>')
@@ -286,6 +318,8 @@ function vRead() {
 }
 function bindRead() {
   const t = $('#text'), b = S.last[0], c = S.last[1];
+  const rt = $('#retry'); if (rt) rt.onclick = () => { delete RERR[S.ed + ':' + b + '.' + c]; render(); };
+  if (!chap(S.ed, b, c) && !RERR[S.ed + ':' + b + '.' + c]) ensure(S.ed, b, c).then(() => { if (route() === 'read' && S.last[0] === b && S.last[1] === c) render(); });
   t.onmousedown = () => { dragged = false; };
   t.onmouseup = () => { const sel = window.getSelection(); if (sel && !sel.isCollapsed && underline(sel)) dragged = true; };
   t.onclick = (e) => { const v = e.target.closest('.v'); if (!v) return; if (dragged) { dragged = false; return; } const sel = window.getSelection(); if (sel && !sel.isCollapsed) return; toggleHl(+v.dataset.n); };
@@ -348,12 +382,12 @@ function closePanel() { $('#panel').hidden = true; document.body.classList.remov
 function openPanel(k) {
   const p = $('#panel'); hideBar(); p.hidden = false; document.body.classList.add('panel');
   const draw = () => {
-    const others = ED.map((e, i) => i).filter((i) => i !== S.ed);
+    const others = ED.map((e, i) => i).filter((i) => i !== S.ed && (i < BUNDLED || S.par.indexOf(i) >= 0 || i === S.ed));
     const xr = REFS ? (REFS[k] || []) : null;
     p.innerHTML = '<div class="row sp"><h2 class="red" style="font-size:13px;font-weight:600">' + esc(ref(k)) + '</h2><button id="px" class="lnk muted" aria-label="Close study">✕</button></div>'
-      + '<p class="serif" lang="' + ED[S.ed].lang + '" style="font-size:19px;line-height:1.55">' + esc(txt(k, S.ed)) + '</p>'
+      + '<p class="serif" lang="' + esc(ED[S.ed].lang) + '" dir="' + dirOf(S.ed) + '" style="font-size:19px;line-height:1.55">' + esc(txt(k, S.ed)) + '</p>'
       + '<div class="row"><button class="lnk" id="pmark">' + (S.marks[k] ? 'Bookmarked ✓' : 'Bookmark') + '</button><button class="lnk muted" id="pcopy">Copy verse</button></div>'
-      + '<section><h3 class="lab" style="margin-bottom:10px">Compare</h3>' + others.map((i) => '<p class="muted" style="font-size:12px;margin-top:10px">' + esc(ED[i].code) + '</p><p class="serif" lang="' + ED[i].lang + '" style="font-size:16px;line-height:1.6">' + (T[i] ? esc(txt(k, i)) || '—' : 'Loading…') + '</p>').join('') + '</section>'
+      + '<section><h3 class="lab" style="margin-bottom:10px">Compare</h3>' + others.map((i) => '<p class="muted" style="font-size:12px;margin-top:10px">' + esc(ED[i].code) + '</p><p class="serif" lang="' + esc(ED[i].lang) + '" dir="' + dirOf(i) + '" style="font-size:16px;line-height:1.6">' + (chap(i, +k.split('.')[0], +k.split('.')[1]) ? esc(txt(k, i)) || '—' : 'Loading…') + '</p>').join('') + '</section>'
       + '<section><label class="lab" for="note">Note</label><textarea id="note" rows="3" placeholder="Write in the margin…" style="margin-top:10px">' + esc(S.notes[k] || '') + '</textarea></section>'
       + '<section><h3 class="lab" style="margin-bottom:10px">Cross-references</h3>' + (xr === null ? '<p class="muted">Loading…</p>' : xr.length ? xr.map((x) => '<button class="xr" data-k="' + x + '"><span style="font-size:12px;font-weight:500">' + esc(ref(x)) + '</span><span class="serif muted" style="font-size:15px;line-height:1.5">' + esc(txt(x)) + '</span></button>').join('') : '<p class="muted">None listed for this verse.</p>') + '</section>';
     $('#px').onclick = closePanel;
@@ -363,7 +397,8 @@ function openPanel(k) {
     p.querySelectorAll('.xr').forEach((b) => { b.onclick = () => goKey(b.dataset.k, 'Cross-reference'); });
   };
   draw();
-  Promise.all(ED.map((e, i) => load(i)).concat([loadRefs()])).then(() => { if (!p.hidden) { const n = $('#note'), v = n && n.value; draw(); if (v != null) $('#note').value = v; } });
+  const kp = k.split('.');
+  Promise.all(ED.map((e, i) => i).filter((i) => i < BUNDLED || S.par.indexOf(i) >= 0 || i === S.ed).map((i) => ensure(i, +kp[0], +kp[1])).concat([loadRefs()])).then(() => { if (!p.hidden) { const n = $('#note'), v = n && n.value; draw(); if (v != null) $('#note').value = v; } });
 }
 
 /* ---------- go to ---------- */
@@ -414,23 +449,25 @@ function bindGo() {
 
 /* ---------- parallel editions ---------- */
 function vParallel() {
-  const b = S.last[0], c = S.last[1], eds = S.par.filter((i) => i < ED.length), free = ED.map((e, i) => i).filter((i) => eds.indexOf(i) < 0);
+  const b = S.last[0], c = S.last[1], eds = S.par.filter((i) => i < ED.length), free = ED.map((e, i) => i).filter((i) => eds.indexOf(i) < 0 && i < BUNDLED);
   const cols = 'grid-template-columns:repeat(auto-fit,minmax(min(' + (eds.length > 3 ? 180 : 230) + 'px,100%),1fr))';
-  const max = Math.max.apply(null, eds.map((i) => (T[i] ? T[i][b].c[c - 1].length : 0)));
+  const max = Math.max.apply(null, eds.map((i) => (chap(i, b, c) || []).length));
   let rows = '';
   for (let n = 1; n <= max; n++) { const k = b + '.' + c + '.' + n, h = S.hl[k];
-    rows += '<div class="prow' + (h ? ' c' + h : '') + '"><span class="n tn">' + n + '</span><div class="pgrid" style="flex:1;min-width:0;' + cols + '">' + eds.map((i) => '<p lang="' + ED[i].lang + '">' + (T[i] ? esc(txt(k, i)) : '…') + '</p>').join('') + '</div></div>'; }
+    rows += '<div class="prow' + (h ? ' c' + h : '') + '"><span class="n tn">' + n + '</span><div class="pgrid" style="flex:1;min-width:0;' + cols + '">' + eds.map((i) => '<p lang="' + esc(ED[i].lang) + '" dir="' + dirOf(i) + '">' + (chap(i, b, c) ? esc(txt(k, i)) : n === 1 ? (RERR[i + ':' + b + '.' + c] ? '<span class="muted" style="font:13px var(--sans)">' + esc(RERR[i + ':' + b + '.' + c]) + '</span>' : '<span class="muted" style="font:13px var(--sans)">Loading…</span>') : '') + '</p>').join('') + '</div></div>'; }
   const pv = step(-1), nx = step(1);
   return '<div class="col wide" style="padding-top:40px"><div class="row sp wrap" style="align-items:flex-end;margin-bottom:28px"><h1 class="big">' + esc(one(b)) + ' <span class="red">' + c + '</span></h1>'
     + '<div class="row wrap"><span class="muted" style="font-size:13px">' + eds.length + ' of ' + MAXED + ' editions</span>'
-    + (eds.length < MAXED && free.length ? free.map((i) => '<button class="lnk" data-add="' + i + '" style="padding:0 14px;border:1px solid var(--ink);border-radius:10px">+ ' + esc(ED[i].code) + '</button>').join('') : '') + '</div></div>'
-    + (free.length ? '' : '<p class="muted" style="font-size:13px;margin:-12px 0 20px">All ' + ED.length + ' editions bundled with this model are open. Two more slots are free for licensed translations.</p>')
+    + (eds.length < MAXED ? free.map((i) => '<button class="lnk" data-add="' + i + '" style="padding:0 14px;border:1px solid var(--line);border-radius:10px">+ ' + esc(ED[i].code) + '</button>').join('') + '<button class="lnk" id="addmore" style="padding:0 14px;border:1px solid var(--ink);border-radius:10px">+ Any language or version</button>' : '') + '</div></div>'
     + '<div class="prow" style="padding:0"><span class="n"></span><div class="pgrid" style="flex:1;min-width:0;' + cols + '">' + eds.map((i) => '<div class="phead"><span><b style="font-weight:600">' + esc(ED[i].code) + '</b> <span class="muted">' + esc(ED[i].name) + '</span></span>' + (eds.length > 1 ? '<button class="lnk muted" data-rm="' + i + '" aria-label="Remove ' + esc(ED[i].name) + '">✕</button>' : '') + '</div>').join('') + '</div></div>'
     + rows
+    + '<div class="muted" style="margin-top:28px;font-size:12px;line-height:1.7">' + eds.map((i) => esc(ED[i].code + ' · ' + (ED[i].copyright || ED[i].name))).join('<br>') + '</div>'
     + '<div class="pager row sp">' + (pv ? '<button class="lnk" style="font-weight:400" data-pstep="-1">← ' + esc(ref(pv.join('.'))) + '</button>' : '<span></span>') + '<a class="lnk" style="font-weight:400" href="#read">Back to one edition</a>' + (nx ? '<button class="lnk" data-pstep="1" style="color:var(--ink)">' + esc(ref(nx.join('.'))) + ' →</button>' : '<span></span>') + '</div></div>';
 }
 function bindParallel() {
-  S.par.forEach((i) => { if (!T[i]) load(i).then(() => { if (route() === 'parallel') render(); }); });
+  const b0 = S.last[0], c0 = S.last[1];
+  S.par.forEach((i) => { if (i < ED.length && !chap(i, b0, c0) && !RERR[i + ':' + b0 + '.' + c0]) ensure(i, b0, c0).then(() => { if (route() === 'parallel' && S.last[0] === b0 && S.last[1] === c0) { const y = window.scrollY; render(); window.scrollTo(0, y); } }); });
+  const am = $('#addmore'); if (am) am.onclick = () => picker('parallel');
   $('#view').onclick = (e) => { const a = e.target.closest('[data-add]'), r = e.target.closest('[data-rm]'), s = e.target.closest('[data-pstep]');
     if (a && S.par.length < MAXED) { S.par.push(+a.dataset.add); save(); render(); }
     else if (r) { S.par = S.par.filter((i) => i !== +r.dataset.rm); save(); render(); }
@@ -448,7 +485,7 @@ function vLibrary() {
   const all = {}; [S.hl, ulKeys, S.notes, S.marks].forEach((o) => Object.keys(o).forEach((k) => { all[k] = 1; }));
   const f = S.lib, keys = Object.keys(all).filter((k) => f === 'All' || (f === 'Highlights' && S.hl[k]) || (f === 'Underlines' && k in ulKeys) || (f === 'Notes' && S.notes[k]) || (f === 'Bookmarks' && S.marks[k])).sort(korder);
   const list = keys.map((k) => { const kinds = []; if (S.hl[k]) kinds.push('Highlight'); if (k in ulKeys) kinds.push('Underline'); if (S.notes[k]) kinds.push('Note'); if (S.marks[k]) kinds.push('Bookmark');
-    const e = k in ulKeys ? ulKeys[k] : 0, body = k in ulKeys && T[e] ? segs(k, e, txt(k, e)) : esc(txt(k));
+    const e = k in ulKeys ? ulKeys[k] : 0, body = k in ulKeys && txt(k, e) ? segs(k, e, txt(k, e)) : esc(txt(k));
     return '<button class="item" data-k="' + k + '"><span class="r">' + esc(ref(k)) + '<br><span class="muted" style="font-weight:400;font-size:12px">' + kinds.join(' · ') + '</span></span><span class="x"><span' + (S.hl[k] ? ' class="c' + S.hl[k] + '" style="border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone"' : '') + '>' + body + '</span>' + (S.notes[k] ? '<span class="muted" style="display:block;margin-top:8px;font:14px/1.5 var(--sans)">' + esc(S.notes[k]) + '</span>' : '') + '</span></button>'; }).join('');
   return '<div class="col"><h1 class="big" style="margin-bottom:20px">Library</h1>' + subnav('library')
     + '<div class="tabs" style="border:0;margin-top:12px" role="group" aria-label="Filter">' + ['All', 'Highlights', 'Underlines', 'Notes', 'Bookmarks'].map((x) => '<button data-lib="' + x + '" aria-pressed="' + (x === f) + '">' + x + '</button>').join('') + '</div>'
@@ -579,11 +616,58 @@ function bindExplore() {
   };
 }
 
+/* ---------- languages and versions (YouVersion Platform) ---------- */
+const LANGS = [['en', 'English'], ['ml', 'Malayalam'], ['hi', 'Hindi'], ['ta', 'Tamil'], ['ar', 'Arabic'], ['te', 'Telugu'], ['kn', 'Kannada'], ['ur', 'Urdu'], ['bn', 'Bengali'], ['mr', 'Marathi'], ['gu', 'Gujarati'], ['pa', 'Punjabi'], ['tl', 'Tagalog'], ['id', 'Indonesian'], ['fr', 'French'], ['es', 'Spanish'], ['pt', 'Portuguese'], ['de', 'German'], ['ru', 'Russian'], ['zh', 'Chinese'], ['ko', 'Korean'], ['ja', 'Japanese'], ['sw', 'Swahili'], ['am', 'Amharic'], ['he', 'Hebrew'], ['el', 'Greek']];
+const BIBLES = {};
+let pickMode = 'read', pickLang = 'en';
+function picker(mode) {
+  pickMode = mode; $('#pick').hidden = false;
+  $('#pickwhy').textContent = mode === 'parallel' ? 'Add an edition to the side-by-side view (' + S.par.length + ' of ' + MAXED + ' open).' : 'Choose the edition to read in.';
+  $('#plangs').innerHTML = LANGS.map((l) => '<button data-lang="' + l[0] + '" aria-pressed="' + (l[0] === pickLang) + '">' + l[1] + '</button>').join('');
+  listBibles(pickLang);
+}
+function listBibles(lang) {
+  pickLang = lang; document.querySelectorAll('#plangs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  const box = $('#plist');
+  const local = ED.map((e, i) => i).filter((i) => !ED[i].remote && (ED[i].lang || '').split('-')[0] === lang);
+  const draw = () => {
+    const d = BIBLES[lang];
+    let h = local.map((i) => '<button class="item" data-local="' + i + '"><span class="r" style="flex-basis:110px">' + esc(ED[i].code) + '</span><span class="x" style="font-family:var(--sans);font-size:15px">' + esc(ED[i].name) + '</span><span class="via">Built in</span></button>').join('');
+    if (!d) h += '<p class="muted" style="padding:16px 0">Loading versions…</p>';
+    else if (d.error) h += '<p class="muted" style="padding:16px 0">' + esc(d.error) + '</p>';
+    else if (!d.list.length && !local.length) h += '<p class="muted" style="padding:16px 0">No versions available to this site in that language.</p>';
+    else h += d.list.map((b) => '<button class="item" data-yv="' + b.id + '"><span class="r" style="flex-basis:110px">' + esc(b.abbr) + '</span><span class="x" style="font-family:var(--sans);font-size:15px">' + esc(b.title) + '<span class="muted" style="display:block;font-size:12px">' + esc(b.publisher) + '</span></span><span class="via">' + (ED.some((e) => e.remote && e.id === b.id) ? 'Added' : '') + '</span></button>').join('');
+    box.innerHTML = h;
+  };
+  draw();
+  if (!BIBLES[lang]) fetch('/api/bibles?lang=' + encodeURIComponent(lang)).then((r) => r.json().then((d) => { BIBLES[lang] = r.ok ? { list: d.bibles || [] } : { error: d.error || 'Could not load versions' }; }))
+    .catch(() => { BIBLES[lang] = { error: 'Could not reach the Bible service. Check your connection and try again.' }; })
+    .then(() => { if (pickLang === lang && !$('#pick').hidden) draw(); });
+}
+function useEdition(i) {
+  if (pickMode === 'parallel') { if (S.par.indexOf(i) < 0 && S.par.length < MAXED) S.par.push(i); }
+  else S.ed = i;
+  save(); $('#pick').hidden = true; render();
+}
+$('#pick').onclick = (e) => {
+  if (e.target.id === 'pick' || e.target.closest('#pickx')) { $('#pick').hidden = true; return; }
+  const l = e.target.closest('[data-lang]'), loc = e.target.closest('[data-local]'), y = e.target.closest('[data-yv]');
+  if (l) listBibles(l.dataset.lang);
+  else if (loc) useEdition(+loc.dataset.local);
+  else if (y) {
+    const b = BIBLES[pickLang].list.filter((x) => String(x.id) === y.dataset.yv)[0];
+    let i = ED.findIndex((e) => e.remote && e.id === b.id);
+    if (i < 0) { const rec = { id: b.id, code: b.abbr, name: b.title, lang: b.lang, copyright: b.copyright || b.publisher }; S.remote.push(rec); ED.push(Object.assign({ remote: true }, rec)); i = ED.length - 1; }
+    useEdition(i);
+  }
+};
+$('#pcode').onkeydown = (e) => { if (e.key === 'Enter') { const v = e.target.value.trim().toLowerCase().replace(/[^a-z-]/g, ''); if (v) listBibles(v); } };
+
 /* ---------- render ---------- */
 function render() {
   if (!T[0]) return;
   if (S.ed >= ED.length) S.ed = 0;
-  if (!T[S.ed]) { load(S.ed).then(render); }
+  if (!ED[S.ed].remote && !T[S.ed]) { load(S.ed).then(render); }
   const r = route(), v = $('#view'); v.onclick = null;
   header(); applyPrefs();
   if (r !== 'read') { hideBar(); closePanel(); }
@@ -594,7 +678,7 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 document.addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
   if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); location.hash = '#go'; }
-  else if (e.key === 'Escape') { closePanel(); hideBar(); $('#aamenu').hidden = true; }
+  else if (e.key === 'Escape') { $('#pick').hidden = true; closePanel(); hideBar(); $('#aamenu').hidden = true; }
   else if (route() === 'read' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const n = step(e.key === 'ArrowLeft' ? -1 : 1); if (n) go(n[0], n[1]); }
 });
 applyPrefs();
